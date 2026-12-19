@@ -12,5 +12,6 @@
     "start": "next start -H 127.0.0.1",
     "dev": "node preparar.mjs && next dev -H 127.0.0.1",
     "test": "node sync.test.cjs"
-  }
+  },
+  "homepage": "https://proyecto-nse-cuenca.vercel.app/"
 }

@@ -1,6 +1,8 @@
-# ProyectoNSECuenca
+# Geoportal NSE de Cuenca
 
-Geoportal local de Cuenca en Next.js y Leaflet. La capa public.sector proviene de Supabase/PostGIS. Los fondos opcionales son OpenStreetMap e imágenes híbridas de Esri.
+[Abrir el geoportal público](https://proyecto-nse-cuenca.vercel.app/)
+
+Visor de niveles socioeconómicos de Cuenca, Ecuador, desarrollado con Next.js y Leaflet. La capa public.sector proviene de Supabase/PostGIS. Los fondos opcionales son OpenStreetMap e imágenes híbridas de Esri.
 
 ## Inicio
 
