@@ -26,6 +26,7 @@ const statusObserver=new MutationObserver(()=>{
 statusObserver.observe($('sync'),{childList:true})
 layout.addEventListener('change',e=>{
  const selected=chosen
+ if(!e.matches){if(fix&&pos===fix.point)mode(false);forgetLocation()}
  mobile=e.matches
  drawer(false)
  map.closePopup()
@@ -53,9 +54,9 @@ function prepare(feature){
  r.box=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]
  return r
 }
-function fit(){if(rows.length)map.fitBounds(all.getBounds(),{paddingTopLeft:mobile?[10,12]:[290,16],paddingBottomRight:[12,30],animate:false})}
-$('city').onclick=()=>{drawer(false);map.setView([-2.9,-79.01],14);if(mobile&&scan){pos=map.getCenter();draw()}}
-$('reset').onclick=()=>{mode(false);filter=-1;refresh();fit()}
+function fit(){if(rows.length&&!fix)map.fitBounds(all.getBounds(),{paddingTopLeft:mobile?[10,12]:[290,16],paddingBottomRight:[12,30],animate:false})}
+$('city').onclick=()=>{forgetLocation();drawer(false);map.setView([-2.9,-79.01],14);if(mobile&&scan){pos=map.getCenter();draw()}}
+$('reset').onclick=()=>{forgetLocation();mode(false);filter=-1;refresh();fit()}
 function refresh(){
  rows.forEach(r=>r.layer.setStyle(fill(r[3])))
  for(const [i,b] of [...$('legend').children].entries())b.classList.toggle('on',filter===i)
@@ -121,29 +122,108 @@ function clearSelection(){
  if(chosen)chosen.layer.setStyle(fill(chosen[3]))
  chosen=null
 }
+// Una lectura por toque. Las coordenadas permanecen en memoria en esta pestaña.
+let fix=null, requestId=0, gpsLayers=null
+function geoNotice(text,canAnalyze=false){
+ $('geo').hidden=false
+ $('geoText').textContent=text
+ $('useHere').hidden=!canAnalyze
+}
+function forgetLocation(){
+ requestId++
+ if(gpsLayers)gpsLayers.remove()
+ gpsLayers=null
+ fix=null
+ $('locate').disabled=false
+ $('locate').classList.remove('found')
+ $('geo').hidden=true
+ $('geoText').textContent=''
+}
+function locationStatus(){
+ if(!fix||$('locate').disabled)return
+ const centered=scan&&pos===fix.point
+ const precision='Precisión aprox. '+fmt(Math.ceil(fix.accuracy))+' m'
+ const warning=centered&&fix.accuracy>circle.getRadius()?' · El margen de error supera el radio.':''
+ const outside=rows.length&&!nearby(fix.point,0).length
+ geoNotice((outside?'Fuera de los sectores. ':'')+precision+warning,!centered)
+}
+function frameLocation(){
+ if(!fix)return
+ map.invalidateSize({animate:false})
+ const r=scan&&pos===fix.point?circle.getRadius():500
+ const zoom=map.getBoundsZoom(fix.point.toBounds(r*2),false,[42,42])
+ map.setView(fix.point,Math.max(7,Math.min(18,zoom)),{animate:false})
+}
+function useLocation(){
+ if(!fix)return
+ mode(true,fix.point)
+ requestAnimationFrame(frameLocation)
+}
+$('useHere').onclick=useLocation
+$('clearGeo').onclick=()=>{
+ const centered=fix&&scan&&pos===fix.point
+ forgetLocation()
+ if(centered)mode(false)
+}
+$('locate').onclick=()=>{
+ drawer(false)
+ const resumeRadio=scan
+ if(scan&&fix&&pos===fix.point)mode(false)
+ forgetLocation()
+ const current=requestId
+ if(!window.isSecureContext||!navigator.geolocation){
+  geoNotice('Ubicación no disponible. Abre el sitio por HTTPS o selecciona el punto a mano.')
+  return
+ }
+ $('locate').disabled=true
+ geoNotice('Buscando tu ubicación…')
+ function failed(error){
+  if(current!==requestId)return
+  $('locate').disabled=false
+  geoNotice(error.code===1?'Permite la ubicación en los ajustes del sitio y vuelve a tocar Ubicarme.':
+   error.code===3?'La ubicación tardó demasiado. Vuelve a intentarlo.':
+   'No se pudo obtener la ubicación. Revisa si está activada en el celular.')
+ }
+ function located({coords}){
+  if(current!==requestId)return
+  $('locate').disabled=false
+  const point=L.latLng(coords.latitude,coords.longitude)
+  fix={point,accuracy:coords.accuracy}
+  $('locate').classList.add('found')
+  gpsLayers=L.layerGroup([
+   L.circle(point,{radius:fix.accuracy,color:'#1967d2',weight:1,fillOpacity:.10,interactive:false}),
+   L.circleMarker(point,{pane:'markerPane',renderer:circle.options.renderer,radius:8,weight:3,color:'white',fillColor:'#0966ec',fillOpacity:1,interactive:false})
+  ]).addTo(map)
+  if(scan||resumeRadio)useLocation()
+  else{mode(false);locationStatus();requestAnimationFrame(frameLocation)}
+ }
+ try{navigator.geolocation.getCurrentPosition(located,failed,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+ catch{failed({code:2})}
+}
 function draw(){
  frame=null;if(!scan)return
  const m=Math.max(10,Math.min(50000,Number($('radius').value)||500))
  circle.setLatLng(pos).setRadius(m).addTo(map)
+ locationStatus()
  const list=nearby(pos,m)
  if(list.length!==active.length||list.some((r,i)=>active[i]!==r)){clearSelection();active=list;outline(active)}
  $('caption').textContent=fmt(m)+' m · '+list.length+(list.length===1?' sector':' sectores')
  $('detailsBody').innerHTML='<small>Radio · '+fmt(m)+' m</small><h2>'+fmt(list.length)+' sectores intersectados</h2>'+
- (list.length?summary(list):'<p>Sin sectores en esta ubicación.</p>')+
+ (!rows.length?'<p>Esperando datos de sectores…</p>':list.length?summary(list):'<p>Sin sectores en esta ubicación.</p>')+
  '<p>Suma de sectores completos que tocan el círculo. Incluye hogares y personas fuera del radio. Predomina el estrato con más hogares.</p>'
 }
 function pin(v){locked=v;$('pin').textContent=v?'Liberar':'Fijar'}
-function mode(v){
+function mode(v,center){
  drawer(false);compact(false);map.closePopup();clearSelection();scan=v;pin(v&&mobile)
  $('map').classList.toggle('scan',v)
  $('single').classList.toggle('on',!v);$('scan').classList.toggle('on',v)
  $('tools').hidden=$('panel').hidden=!v
- if(v){pos=map.getCenter();draw()}else circle.remove()
+ if(v){pos=center||map.getCenter();draw()}else{pos=null;circle.remove();locationStatus()}
 }
-$('scan').onclick=()=>mode(true);$('single').onclick=()=>mode(false)
+$('scan').onclick=()=>fix?useLocation():mode(true);$('single').onclick=()=>mode(false)
 $('pin').onclick=()=>pin(!locked)
 $('radius').oninput=()=>{if($('radius').value)draw()}
-$('radius').onchange=()=>{$('radius').value=circle.getRadius()}
+$('radius').onchange=()=>{$('radius').value=circle.getRadius();if(fix&&pos===fix.point)frameLocation()}
 map.on('mousemove',e=>{if(scan&&!locked&&!mobile){pos=e.latlng;if(!frame)frame=requestAnimationFrame(draw)}})
 map.on('popupclose',()=>{if(!scan)clearSelection()})
 map.on('click',e=>{
@@ -187,6 +267,7 @@ function applySnapshot(next){
  for(const [i,b] of [...$('legend').children].entries())b.querySelector('b').textContent=rows.filter(r=>r[3]===i).length
  $('count').textContent=fmt(rows.length)+' sectores · '+[...new Set(rows.map(r=>r[2]))].sort().join(' y ')
  if(first)fit()
+ if(mobile&&!scan)locationStatus()
  if(scan)draw()
  else if(next.has(selected)){chosen=next.get(selected);showPopup(popupPoint)}
 }

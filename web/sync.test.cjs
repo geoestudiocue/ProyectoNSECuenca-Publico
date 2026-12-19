@@ -14,7 +14,7 @@ const ctx=vm.createContext({
   return {ok:true,json:()=>({features:ids.map(id=>({id,v:new Map(manifest).get(id)}))}),headers:{get(){}}}
  }
 })
-vm.runInContext('let rows=[],byId=new Map(),scan=true,chosen=null;'+code.slice(code.indexOf('function applySnapshot'),code.indexOf('document.addEventListener')),ctx)
+vm.runInContext('let mobile=false,rows=[],byId=new Map(),scan=true,chosen=null;'+code.slice(code.indexOf('function applySnapshot'),code.indexOf('document.addEventListener')),ctx)
 ;(async()=>{
  for(const state of [[[1,'a']],[[1,'b'],[2,'c']],[[2,'c']],[]]){
   manifest=state

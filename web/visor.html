@@ -18,6 +18,13 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
  .row{margin:0;gap:5px}
  button,select,input,summary{min-height:44px;font-size:14px;touch-action:manipulation}
  input,select{font-size:16px}
+ #geo:not([hidden]){display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0}
+ #geoText{flex:1;font-size:12px;color:#164857;line-height:1.25;overflow-wrap:anywhere}
+ #useHere{background:#114d47;color:white;white-space:nowrap;font-weight:600}
+ #clearGeo{width:44px;border:none;font-size:21px;background:#edf4f1;color:#193e37}
+ #modes #locate{flex:1.25;color:#1753a1}
+ #modes #locate.found{background:#d8e9ff}
+ #modes #locate:disabled{opacity:.65}
  #modes{background:#edf4f1;padding:3px;border-radius:14px}
  #modes button{background:transparent;border:none;font-weight:650;padding:6px 2px;color:#234e48}
  #modes .on,#modes [aria-expanded=true]{background:#114d47;color:white}
@@ -52,6 +59,9 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
  body{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
  aside.glass{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:3px 8px}
  #modes{flex:1;max-width:430px}
+ aside.glass{flex-wrap:wrap;row-gap:0}
+ #geo:not([hidden]){flex:1 0 100%;order:3;margin:0}
+ #geoText{font-size:12px}
  #tools .row{margin:0}
  #tools .hint{display:none}
  #panel.glass:not([hidden]){grid-row:2;grid-column:2;width:min(38vw,310px);max-height:100%;border-left:1px solid #d3e3de}
@@ -61,16 +71,25 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
  #toggleInfo:after{content:'Abrir'}
  #toggleInfo[aria-expanded=true]:after{content:'›';font-size:23px}
 }
+@media(max-width:370px),(orientation:landscape) and (max-width:640px) and (max-height:540px){
+ #layers svg{display:none}
+ #modes button{font-size:13px}
+}
 </style>
 <div id="map"></div>
 <aside class="glass"><small>Cuenca · Ecuador</small><h1>Nivel socioeconómico</h1>
-<div class="row" id="modes"><button id="single" class="on">Sector</button><button id="scan">◎ Radio</button><button class="mobileOnly" id="layers" aria-controls="drawer" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>Capas</button></div>
+<div class="row" id="modes"><button id="single" class="on">Sector</button><button id="scan">◎ Radio</button><button class="mobileOnly" id="locate" aria-label="Mi ubicación" aria-describedby="geoText">Ubicarme</button><button class="mobileOnly" id="layers" aria-controls="drawer" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>Capas</button></div>
+<div id="geo" class="mobileOnly" hidden>
+<span role="status" id="geoText"></span>
+<button id="useHere" hidden>Radio aquí</button>
+<button id="clearGeo" aria-label="Quitar mi ubicación">×</button>
+</div>
 <div id="tools" hidden><div class="row"><input id="radius" aria-label="Radio en metros" type="number" min="10" max="50000" value="500" step="10"> m <span class="mobileOnly hint">Toca el mapa para mover el círculo.</span><button id="pin">Fijar</button></div><p>Mueve el puntero. Un clic fija o libera el círculo.</p></div>
 <div id="drawer"><small class="mobileOnly">Cuenca · Nivel socioeconómico</small><details id="settings" open><summary>Capas y simbología</summary>
 <label for="base">Mapa base</label><select id="base"><option value="none">Sin fondo</option><option value="osm">OpenStreetMap</option><option value="sat">Satélite híbrido · Esri</option></select>
 <div class="row"><label for="opacity">Opacidad</label><input type="range" id="opacity" min="0" max="100" value="78"></div>
 <hr><small>NSE predominante</small><div id="legend"></div><p>Selecciona un estrato para resaltarlo. El radio incluye todos los estratos.</p></details>
-<div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p><details><summary>Privacidad</summary><p>Una cookie de sesión de 30 minutos evita contar recargas. El portal agrupa visitas por día, ciudad y país aproximados. Envía estos datos y la hora al administrador por Telegram. El contador no almacena direcciones IP.</p></details></div></aside>
+<div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p><details><summary>Privacidad</summary><p>Una cookie de sesión de 30 minutos evita contar recargas. El portal agrupa visitas por día, ciudad y país aproximados. Envía estos datos y la hora al administrador por Telegram. El contador no almacena direcciones IP. Ubicarme solicita una posición puntual. Se usa en el dispositivo y no se envía al contador ni a Telegram. Si activas un mapa base, su proveedor recibe solicitudes de imágenes de la zona visible.</p></details></div></aside>
 <section class="glass" id="panel" hidden><div class="mobileOnly" id="sheetHead"><button id="toggleInfo" aria-controls="detailsBody" aria-expanded="true"><span id="caption"></span></button><button id="dismiss" aria-label="Cerrar ficha">×</button></div><div id="detailsBody"></div></section><div class="mobileOnly" id="loading" role="status">Cargando mapa…</div><div id="warning" hidden></div>
 <script src="/leaflet.js"></script>
 <script src="/visor.js"></script></html>
