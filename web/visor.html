@@ -6,18 +6,72 @@
 button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d9d5;border-radius:9px;background:#ffffffad;max-width:100%}button,select,summary{cursor:pointer}button:hover,button.on{background:#114d47;color:white}select{width:100%;margin:5px 0 10px}.row{display:flex;align-items:center;gap:6px;margin:6px 0}.row>*{flex:1}#legend button{display:flex;align-items:center;width:100%;gap:9px;border:none;font-size:13px;padding:6px}i{display:block;width:13px;height:13px;border-radius:4px}b{margin-left:auto;font-variant-numeric:tabular-nums}hr{border:none;border-top:1px solid #cfdfd9;margin:13px 0}
 .stat{display:grid;grid-template-columns:30px 1fr 65px;align-items:center;margin:6px 0}.bar{background:#e7efeb;border-radius:5px;overflow:hidden}.bar i{height:9px}.pop{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#49625e}.pop strong{display:block;color:#153e3a;font-size:16px}.hero{padding:10px;background:#e2f2ec;border-radius:10px;margin:8px 0;font-size:16px;font-weight:700}
 .leaflet-popup-content{font:14px system-ui;margin:18px;width:265px!important}.leaflet-popup-tip{border-radius:0}.leaflet-container{font-family:inherit}#warning{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);background:white;z-index:801;padding:7px;border-radius:8px;font-size:12px}summary{font-weight:700;margin:10px 0}#radius{width:88px}#map.scan{cursor:crosshair}
-@media(max-width:760px){aside{top:7px;left:7px;width:225px;max-height:42dvh}.glass{padding:11px}h1{font-size:17px;margin:3px 0 8px}#panel{top:auto;bottom:21px;right:6px;width:min(310px,96vw);max-height:48dvh}.leaflet-popup-content{width:230px!important}.stat{margin:3px 0}.leaflet-popup{z-index:950}body:has(.leaflet-popup) aside{display:none}}
+
+.mobileOnly{display:none}
+@media(max-width:760px),(max-width:1024px) and (max-height:540px){
+ body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100dvh;overflow:hidden;background:#fff}
+ #map{position:relative;grid-row:2;min-height:0;min-width:0}
+ .mobileOnly:not([hidden]){display:block}
+ aside.glass,#panel.glass{position:relative;inset:auto;width:auto;max-height:none;padding:0;border-radius:0;background:white;backdrop-filter:none;box-shadow:0 1px 8px #173a3520}
+ aside.glass{grid-row:1;overflow:visible;z-index:1001;padding:6px 10px}
+ aside>small,aside>h1,#pin,#tools p{display:none}
+ .row{margin:0;gap:5px}
+ button,select,input,summary{min-height:44px;font-size:14px;touch-action:manipulation}
+ input,select{font-size:16px}
+ #modes{background:#edf4f1;padding:3px;border-radius:14px}
+ #modes button{background:transparent;border:none;font-weight:650;padding:6px 2px;color:#234e48}
+ #modes .on,#modes [aria-expanded=true]{background:#114d47;color:white}
+ #layers svg{vertical-align:middle;margin-right:4px}
+ #tools .row{margin:5px 0 0;gap:9px}
+ #tools input{flex:0 0 86px;min-width:0}
+ #tools .hint{font-size:12px;line-height:1.25;color:#43655d}
+ #drawer{display:none;position:absolute;top:100%;right:8px;left:8px;max-width:390px;margin-left:auto;max-height:calc(82dvh - 90px);overflow:auto;overscroll-behavior:contain;padding:12px 16px;background:white;border-radius:0 0 18px 18px;box-shadow:0 12px 22px #113c3930}
+ #drawer.open{display:block}
+ #drawer summary{line-height:44px;margin:0}
+ #drawer .row{margin:8px 0}
+ #legend button{font-size:14px}
+ #panel.glass:not([hidden]){grid-row:3;display:flex;flex-direction:column;min-height:0;max-height:43dvh;padding:4px 12px max(6px,env(safe-area-inset-bottom));border-top:1px solid #d3e3de}
+ #sheetHead{display:flex;align-items:center;gap:6px;flex-shrink:0}
+ #toggleInfo{display:flex;align-items:center;justify-content:space-between;text-align:left;flex:1;min-width:0;border:0;padding:5px 3px;font-size:14px;font-weight:700}
+ #toggleInfo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #toggleInfo:after{content:'Detalles ↑';font-size:12px;margin-left:6px;white-space:nowrap}
+ #toggleInfo[aria-expanded=true]:after{content:'Reducir ↓'}
+ #dismiss{width:44px;font-size:22px;border:none;background:#edf4f1;color:#193e37}
+ #detailsBody{overflow:auto;overscroll-behavior:contain;padding:0 3px 6px}
+ #panel.compact #detailsBody{display:none}
+ #detailsBody h2{font-size:16px;margin:3px 0}
+ #detailsBody .hero{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px;font-size:14px}
+ #detailsBody .stat{margin:4px 0}
+ #detailsBody hr{margin:8px 0}
+ #loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:750;background:white;padding:12px 16px;border-radius:12px;white-space:nowrap;pointer-events:none}
+ #warning{top:40%;bottom:auto;pointer-events:none}
+ .leaflet-control-attribution{max-width:60vw;font-size:9px}
+ .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:38px;height:38px;line-height:38px}
+}
+@media(orientation:landscape) and (max-height:540px) and (max-width:1024px){
+ body{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+ aside.glass{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:3px 8px}
+ #modes{flex:1;max-width:430px}
+ #tools .row{margin:0}
+ #tools .hint{display:none}
+ #panel.glass:not([hidden]){grid-row:2;grid-column:2;width:min(38vw,310px);max-height:100%;border-left:1px solid #d3e3de}
+ #panel.compact:not([hidden]){width:70px;padding:3px}
+ #panel.compact #sheetHead{flex-direction:column}
+ #panel.compact #toggleInfo span{display:none}
+ #toggleInfo:after{content:'Abrir'}
+ #toggleInfo[aria-expanded=true]:after{content:'›';font-size:23px}
+}
 </style>
 <div id="map"></div>
 <aside class="glass"><small>Cuenca · Ecuador</small><h1>Nivel socioeconómico</h1>
-<div class="row"><button id="single" class="on">Sector</button><button id="scan">◎ Radio</button></div>
-<div id="tools" hidden><div class="row"><input id="radius" aria-label="Radio en metros" type="number" min="10" max="50000" value="500" step="10"> m <button id="pin">Fijar</button></div><p>Mueve el puntero. Un clic fija o libera el círculo.</p></div>
-<details id="settings" open><summary>Capas y simbología</summary>
+<div class="row" id="modes"><button id="single" class="on">Sector</button><button id="scan">◎ Radio</button><button class="mobileOnly" id="layers" aria-controls="drawer" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>Capas</button></div>
+<div id="tools" hidden><div class="row"><input id="radius" aria-label="Radio en metros" type="number" min="10" max="50000" value="500" step="10"> m <span class="mobileOnly hint">Toca el mapa para mover el círculo.</span><button id="pin">Fijar</button></div><p>Mueve el puntero. Un clic fija o libera el círculo.</p></div>
+<div id="drawer"><small class="mobileOnly">Cuenca · Nivel socioeconómico</small><details id="settings" open><summary>Capas y simbología</summary>
 <label for="base">Mapa base</label><select id="base"><option value="none">Sin fondo</option><option value="osm">OpenStreetMap</option><option value="sat">Satélite híbrido · Esri</option></select>
 <div class="row"><label for="opacity">Opacidad</label><input type="range" id="opacity" min="0" max="100" value="78"></div>
 <hr><small>NSE predominante</small><div id="legend"></div><p>Selecciona un estrato para resaltarlo. El radio incluye todos los estratos.</p></details>
-<div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p><details><summary>Privacidad</summary><p>Una cookie de sesión de 30 minutos evita contar recargas. El portal agrupa visitas por día, ciudad y país aproximados. Envía estos datos y la hora al administrador por Telegram. El contador no almacena direcciones IP.</p></details></aside>
-<section class="glass" id="panel" hidden></section><div id="warning" hidden></div>
+<div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p><details><summary>Privacidad</summary><p>Una cookie de sesión de 30 minutos evita contar recargas. El portal agrupa visitas por día, ciudad y país aproximados. Envía estos datos y la hora al administrador por Telegram. El contador no almacena direcciones IP.</p></details></div></aside>
+<section class="glass" id="panel" hidden><div class="mobileOnly" id="sheetHead"><button id="toggleInfo" aria-controls="detailsBody" aria-expanded="true"><span id="caption"></span></button><button id="dismiss" aria-label="Cerrar ficha">×</button></div><div id="detailsBody"></div></section><div class="mobileOnly" id="loading" role="status">Cargando mapa…</div><div id="warning" hidden></div>
 <script src="/leaflet.js"></script>
 <script src="/visor.js"></script></html>
 

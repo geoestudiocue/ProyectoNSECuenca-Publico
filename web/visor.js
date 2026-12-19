@@ -3,8 +3,39 @@ const grades=['A','B','C+','C−','D'], labels=['Alto','Medio alto','Medio','Med
 const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomAnimation:false,maxZoom:19,minZoom:7})
 L.control.zoom({position:'bottomleft'}).addTo(map)
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map)
-const mobile=matchMedia('(max-width:760px)').matches
-if(mobile)$('settings').open=false
+const layout=matchMedia('(max-width:760px),(max-width:1024px) and (max-height:540px)')
+let mobile=layout.matches
+function drawer(open){
+ $('drawer').classList.toggle('open',open)
+ $('layers').setAttribute('aria-expanded',String(open))
+}
+$('layers').onclick=()=>drawer(!$('drawer').classList.contains('open'))
+$('map').addEventListener('pointerdown',()=>{if(mobile)drawer(false)})
+$('layers').addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)})
+function compact(v){
+ $('panel').classList.toggle('compact',v)
+ $('toggleInfo').setAttribute('aria-expanded',String(!v))
+}
+$('toggleInfo').onclick=()=>compact(!$('panel').classList.contains('compact'))
+$('dismiss').onclick=()=>mode(false)
+new ResizeObserver(()=>map.invalidateSize({animate:false,pan:true})).observe($('map'))
+const statusObserver=new MutationObserver(()=>{
+ $('loading').textContent=$('sync').textContent
+ $('loading').hidden=!!rows.length||$('sync').textContent.startsWith('●')
+})
+statusObserver.observe($('sync'),{childList:true})
+layout.addEventListener('change',e=>{
+ const selected=chosen
+ mobile=e.matches
+ drawer(false)
+ map.closePopup()
+ $('panel').hidden=!scan
+ if(selected){
+  chosen=selected
+  showPopup(popupPoint)
+ }
+ if(scan){pin(mobile);draw()}
+})
 let active=[],filter=-1,scan=false,locked=false,pos,frame,chosen
 const fill=i=>({fillColor:colors[i],fillOpacity:$('opacity').value/100*(filter<0||i===filter?1:.09),weight:.65,color:'#263f49',opacity:.65})
 const all=L.featureGroup().addTo(map)
@@ -22,8 +53,8 @@ function prepare(feature){
  r.box=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]
  return r
 }
-function fit(){if(rows.length)map.fitBounds(all.getBounds(),{paddingTopLeft:mobile?[8,155]:[290,16],paddingBottomRight:[12,30],animate:false})}
-$('city').onclick=()=>map.setView([-2.9,-79.01],14)
+function fit(){if(rows.length)map.fitBounds(all.getBounds(),{paddingTopLeft:mobile?[10,12]:[290,16],paddingBottomRight:[12,30],animate:false})}
+$('city').onclick=()=>{drawer(false);map.setView([-2.9,-79.01],14);if(mobile&&scan){pos=map.getCenter();draw()}}
 $('reset').onclick=()=>{mode(false);filter=-1;refresh();fit()}
 function refresh(){
  rows.forEach(r=>r.layer.setStyle(fill(r[3])))
@@ -96,13 +127,14 @@ function draw(){
  circle.setLatLng(pos).setRadius(m).addTo(map)
  const list=nearby(pos,m)
  if(list.length!==active.length||list.some((r,i)=>active[i]!==r)){clearSelection();active=list;outline(active)}
- $('panel').innerHTML='<small>Radio · '+fmt(m)+' m</small><h2>'+fmt(list.length)+' sectores intersectados</h2>'+
+ $('caption').textContent=fmt(m)+' m · '+list.length+(list.length===1?' sector':' sectores')
+ $('detailsBody').innerHTML='<small>Radio · '+fmt(m)+' m</small><h2>'+fmt(list.length)+' sectores intersectados</h2>'+
  (list.length?summary(list):'<p>Sin sectores en esta ubicación.</p>')+
  '<p>Suma de sectores completos que tocan el círculo. Incluye hogares y personas fuera del radio. Predomina el estrato con más hogares.</p>'
 }
 function pin(v){locked=v;$('pin').textContent=v?'Liberar':'Fijar'}
 function mode(v){
- map.closePopup();clearSelection();scan=v;pin(false)
+ drawer(false);compact(false);map.closePopup();clearSelection();scan=v;pin(v&&mobile)
  $('map').classList.toggle('scan',v)
  $('single').classList.toggle('on',!v);$('scan').classList.toggle('on',v)
  $('tools').hidden=$('panel').hidden=!v
@@ -112,11 +144,13 @@ $('scan').onclick=()=>mode(true);$('single').onclick=()=>mode(false)
 $('pin').onclick=()=>pin(!locked)
 $('radius').oninput=()=>{if($('radius').value)draw()}
 $('radius').onchange=()=>{$('radius').value=circle.getRadius()}
-map.on('mousemove',e=>{if(scan&&!locked){pos=e.latlng;if(!frame)frame=requestAnimationFrame(draw)}})
+map.on('mousemove',e=>{if(scan&&!locked&&!mobile){pos=e.latlng;if(!frame)frame=requestAnimationFrame(draw)}})
 map.on('popupclose',()=>{if(!scan)clearSelection()})
 map.on('click',e=>{
+ if(mobile&&$('drawer').classList.contains('open')){drawer(false);return}
  if(scan){if(!locked||mobile){pos=e.latlng;draw()}pin(mobile||!locked);return}
  map.closePopup();clearSelection()
+ if(mobile){$('panel').hidden=true;compact(false)}
  chosen=nearby(e.latlng,0)[0]
  if(!chosen)return
  showPopup(e.latlng)
@@ -128,12 +162,23 @@ function showPopup(point){
  node.innerHTML='<small></small><h2></h2>'+summary([chosen],true)
  node.querySelector('small').textContent='Sector '+chosen[0]+' · '+chosen[2]
  node.querySelector('h2').textContent=chosen[1]
- L.popup({autoPanPaddingTopLeft:mobile?[10,10]:[300,20],maxHeight:innerHeight-95}).setLatLng(point).setContent(node).openOn(map)
+ if(mobile){
+  $('caption').textContent=chosen[1]+' · '+grades[chosen[3]]+' · '+fmt(chosen[4][7])+' hab.'
+  $('detailsBody').replaceChildren(node)
+  $('detailsBody').scrollTop=0
+  $('panel').hidden=false
+  requestAnimationFrame(()=>{
+   map.invalidateSize({animate:false})
+   map.panInside(point,{padding:[24,24],animate:false})
+  })
+  return
+ }
+ L.popup({autoPanPaddingTopLeft:[300,20],maxHeight:innerHeight-95}).setLatLng(point).setContent(node).openOn(map)
 }
 
 function applySnapshot(next){
  const first=!rows.length,selected=chosen?.id
- if(chosen)map.closePopup()
+ if(chosen){map.closePopup();if(mobile&&!next.has(selected))$('panel').hidden=true}
  clearSelection()
  for(const r of rows)if(next.get(r.id)!==r)all.removeLayer(r.layer)
  for(const r of next.values())if(byId.get(r.id)!==r)r.layer.setStyle(fill(r[3])).addTo(all)
