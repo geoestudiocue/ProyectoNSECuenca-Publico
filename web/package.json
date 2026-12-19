@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "scripts": {
+    "build": "node preparar.mjs && next build",
+    "start": "next start -H 127.0.0.1",
+    "dev": "node preparar.mjs && next dev -H 127.0.0.1",
+    "test": "node sync.test.cjs"
+  }
+}

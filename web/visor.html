@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuenca · Atlas socioeconómico</title><link rel="stylesheet" href="/leaflet.css"><style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#143734;background:#eef2ef}#map{position:absolute;inset:0;background:#e8eeeb}
+.glass,.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#ffffffeb;backdrop-filter:blur(14px);border-radius:18px;box-shadow:0 6px 32px #13343226;color:#143734}
+.glass{position:absolute;z-index:800;padding:19px;max-height:92dvh;overflow:auto}aside{left:18px;top:18px;width:260px}#panel{right:18px;top:18px;width:305px}small,label{display:block;font-size:11px;letter-spacing:1.25px;text-transform:uppercase;font-weight:750;color:#387065}h1{font-size:23px;line-height:1.15;margin:6px 0 14px;letter-spacing:-.8px}h2{font-size:18px;margin:5px 0 10px}p{font-size:12px;line-height:1.5;margin:8px 0;color:#445e59}
+button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d9d5;border-radius:9px;background:#ffffffad;max-width:100%}button,select,summary{cursor:pointer}button:hover,button.on{background:#114d47;color:white}select{width:100%;margin:5px 0 10px}.row{display:flex;align-items:center;gap:6px;margin:6px 0}.row>*{flex:1}#legend button{display:flex;align-items:center;width:100%;gap:9px;border:none;font-size:13px;padding:6px}i{display:block;width:13px;height:13px;border-radius:4px}b{margin-left:auto;font-variant-numeric:tabular-nums}hr{border:none;border-top:1px solid #cfdfd9;margin:13px 0}
+.stat{display:grid;grid-template-columns:30px 1fr 65px;align-items:center;margin:6px 0}.bar{background:#e7efeb;border-radius:5px;overflow:hidden}.bar i{height:9px}.pop{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#49625e}.pop strong{display:block;color:#153e3a;font-size:16px}.hero{padding:10px;background:#e2f2ec;border-radius:10px;margin:8px 0;font-size:16px;font-weight:700}
+.leaflet-popup-content{font:14px system-ui;margin:18px;width:265px!important}.leaflet-popup-tip{border-radius:0}.leaflet-container{font-family:inherit}#warning{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);background:white;z-index:801;padding:7px;border-radius:8px;font-size:12px}summary{font-weight:700;margin:10px 0}#radius{width:88px}#map.scan{cursor:crosshair}
+@media(max-width:760px){aside{top:7px;left:7px;width:225px;max-height:42dvh}.glass{padding:11px}h1{font-size:17px;margin:3px 0 8px}#panel{top:auto;bottom:21px;right:6px;width:min(310px,96vw);max-height:48dvh}.leaflet-popup-content{width:230px!important}.stat{margin:3px 0}.leaflet-popup{z-index:950}body:has(.leaflet-popup) aside{display:none}}
+</style>
+<div id="map"></div>
+<aside class="glass"><small>Cuenca · Ecuador</small><h1>Nivel socioeconómico</h1>
+<div class="row"><button id="single" class="on">Sector</button><button id="scan">◎ Radio</button></div>
+<div id="tools" hidden><div class="row"><input id="radius" aria-label="Radio en metros" type="number" min="10" max="50000" value="500" step="10"> m <button id="pin">Fijar</button></div><p>Mueve el puntero. Un clic fija o libera el círculo.</p></div>
+<details id="settings" open><summary>Capas y simbología</summary>
+<label for="base">Mapa base</label><select id="base"><option value="none">Sin fondo</option><option value="osm">OpenStreetMap</option><option value="sat">Satélite híbrido · Esri</option></select>
+<div class="row"><label for="opacity">Opacidad</label><input type="range" id="opacity" min="0" max="100" value="78"></div>
+<hr><small>NSE predominante</small><div id="legend"></div><p>Selecciona un estrato para resaltarlo. El radio incluye todos los estratos.</p></details>
+<div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p></aside>
+<section class="glass" id="panel" hidden></section><div id="warning" hidden></div>
+<script src="/leaflet.js"></script>
+<script src="/visor.js"></script></html>

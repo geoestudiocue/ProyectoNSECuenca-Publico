@@ -1,0 +1,198 @@
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('de-DE')
+const grades=['A','B','C+','C−','D'], labels=['Alto','Medio alto','Medio','Medio bajo','Bajo'], colors=['#163d73','#087e88','#5bc69c','#ffcf68','#e66c3a']
+const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomAnimation:false,maxZoom:19,minZoom:7})
+L.control.zoom({position:'bottomleft'}).addTo(map)
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map)
+const mobile=matchMedia('(max-width:760px)').matches
+if(mobile)$('settings').open=false
+let active=[],filter=-1,scan=false,locked=false,pos,frame,chosen
+const fill=i=>({fillColor:colors[i],fillOpacity:$('opacity').value/100*(filter<0||i===filter?1:.09),weight:.65,color:'#263f49',opacity:.65})
+const all=L.featureGroup().addTo(map)
+let rows=[],byId=new Map(),popupPoint
+map.setView([-2.9,-79.01],12)
+function prepare(feature){
+ const {id,geometry,properties:p}=feature
+ const grade=grades.indexOf(String(p.nse).trim().split(' ')[0].replace('-','−'))
+ if(grade<0||!geometry||!geometry.coordinates.length)throw Error('sector '+id)
+ const r=[p.sec,p.nom_par,p.anio,grade,p.cifras.map(n=>n??0),geometry.coordinates]
+ r.id=id;r.version=p.v
+ const shape=r[5].map(poly=>poly.map(ring=>ring.map(([x,y])=>[y,x])))
+ r.layer=L.polygon(shape,{...fill(r[3]),smoothFactor:.55,interactive:false})
+ const b=r.layer.getBounds()
+ r.box=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]
+ return r
+}
+function fit(){if(rows.length)map.fitBounds(all.getBounds(),{paddingTopLeft:mobile?[8,155]:[290,16],paddingBottomRight:[12,30],animate:false})}
+$('city').onclick=()=>map.setView([-2.9,-79.01],14)
+$('reset').onclick=()=>{mode(false);filter=-1;refresh();fit()}
+function refresh(){
+ rows.forEach(r=>r.layer.setStyle(fill(r[3])))
+ for(const [i,b] of [...$('legend').children].entries())b.classList.toggle('on',filter===i)
+ if(scan)outline(active);else if(chosen)outline([chosen])
+}
+$('opacity').oninput=refresh
+grades.forEach((g,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<i style="background:'+colors[i]+'"></i>'+g+' · '+labels[i]+'<b>'+rows.filter(r=>r[3]===i).length+'</b>'
+ b.onclick=()=>{filter=filter===i?-1:i;refresh()}
+ $('legend').append(b)
+})
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
+const esri=name=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+name+'/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:19,attribution:'Esri, Maxar, Earthstar Geographics, GIS User Community'})
+const imagery=esri('World_Imagery'),ref=esri('Reference/World_Boundaries_and_Places'),roads=esri('Reference/World_Transportation')
+const bases={osm:[osm],sat:[imagery,roads,ref],none:[]}
+for(const layer of [...bases.osm,...bases.sat])layer.on('tileerror',()=>{if(map.hasLayer(layer)){$('warning').hidden=false;$('warning').textContent='Fondo incompleto. Revisa internet o cambia de fondo.'}})
+$('base').onchange=()=>{
+ Object.values(bases).flat().forEach(l=>map.removeLayer(l))
+ $('warning').hidden=true
+ bases[$('base').value].forEach(l=>l.addTo(map))
+ $('opacity').value=$('base').value==='none'?78:43;refresh()
+}
+function summary(items,single=false){
+ const v=Array(8).fill(0)
+ for(const r of items)r[4].forEach((n,i)=>v[i]+=n)
+ const h=v.slice(0,5),total=h.reduce((a,b)=>a+b),max=Math.max(...h)
+ const winners=grades.map((g,i)=>g+' · '+labels[i]).filter((_,i)=>single?i===items[0][3]:h[i]===max)
+ let title=total?winners.join(' / '):'Sin hogares'
+ return '<div class="hero"><small>NSE predominante</small>'+title+'</div>'+
+ (!total&&single?'<p>La fuente registra '+grades[items[0][3]]+', sin hogares observados.</p>':'')+
+ '<strong>Hogares · '+fmt(total)+'</strong>'+h.map((n,i)=>'<div class="stat">'+grades[i]+'<div class="bar"><i style="background:'+colors[i]+';width:'+100*n/(max||1)+'%"></i></div><b>'+fmt(n)+'</b></div>').join('')+
+ '<hr><div class="pop">'+['Hombres','Mujeres','Población'].map((s,i)=>'<span>'+s+'<strong>'+fmt(v[i+5])+'</strong></span>').join('')+'</div>'
+}
+// Local tangent plane in metres. Test ring crossings and nearest point on each edge.
+function nearby(p,radius){
+ const sy=6371000*Math.PI/180,sx=sy*Math.cos(p.lat*Math.PI/180)
+ const dx=radius/sx,dy=radius/sy
+ return rows.filter(r=>{
+  const [w,s,e,n]=r.box
+  if(w>p.lng+dx||e<p.lng-dx||s>p.lat+dy||n<p.lat-dy)return false
+  return r[5].some(poly=>{
+   let inside=false
+   for(const ring of poly){
+    let x=(ring[0][0]-p.lng)*sx,y=(ring[0][1]-p.lat)*sy
+    for(let j=1;j<ring.length;j++){
+     const u=(ring[j][0]-p.lng)*sx,v=(ring[j][1]-p.lat)*sy,a=u-x,b=v-y
+     if((y>0)!==(v>0)&&x-y*a/b>0)inside=!inside
+     const t=Math.max(0,Math.min(1,-(x*a+y*b)/(a*a+b*b||1)))
+     if((x+t*a)**2+(y+t*b)**2<=radius*radius)return true
+     x=u;y=v
+    }
+   }
+   return inside
+  })
+ })
+}
+const circle=L.circle([0,0],{interactive:false,color:'#5522ad',weight:2,dashArray:'7 5',fillOpacity:.07,pane:'markerPane',renderer:L.svg({pane:'markerPane'})})
+function outline(list){for(const r of list)r.layer.setStyle({color:'#9e0e87',weight:2.5,opacity:1})}
+function clearSelection(){
+ for(const r of active)r.layer.setStyle(fill(r[3]))
+ active=[]
+ if(chosen)chosen.layer.setStyle(fill(chosen[3]))
+ chosen=null
+}
+function draw(){
+ frame=null;if(!scan)return
+ const m=Math.max(10,Math.min(50000,Number($('radius').value)||500))
+ circle.setLatLng(pos).setRadius(m).addTo(map)
+ const list=nearby(pos,m)
+ if(list.length!==active.length||list.some((r,i)=>active[i]!==r)){clearSelection();active=list;outline(active)}
+ $('panel').innerHTML='<small>Radio · '+fmt(m)+' m</small><h2>'+fmt(list.length)+' sectores intersectados</h2>'+
+ (list.length?summary(list):'<p>Sin sectores en esta ubicación.</p>')+
+ '<p>Suma de sectores completos que tocan el círculo. Incluye hogares y personas fuera del radio. Predomina el estrato con más hogares.</p>'
+}
+function pin(v){locked=v;$('pin').textContent=v?'Liberar':'Fijar'}
+function mode(v){
+ map.closePopup();clearSelection();scan=v;pin(false)
+ $('map').classList.toggle('scan',v)
+ $('single').classList.toggle('on',!v);$('scan').classList.toggle('on',v)
+ $('tools').hidden=$('panel').hidden=!v
+ if(v){pos=map.getCenter();draw()}else circle.remove()
+}
+$('scan').onclick=()=>mode(true);$('single').onclick=()=>mode(false)
+$('pin').onclick=()=>pin(!locked)
+$('radius').oninput=()=>{if($('radius').value)draw()}
+$('radius').onchange=()=>{$('radius').value=circle.getRadius()}
+map.on('mousemove',e=>{if(scan&&!locked){pos=e.latlng;if(!frame)frame=requestAnimationFrame(draw)}})
+map.on('popupclose',()=>{if(!scan)clearSelection()})
+map.on('click',e=>{
+ if(scan){if(!locked||mobile){pos=e.latlng;draw()}pin(mobile||!locked);return}
+ map.closePopup();clearSelection()
+ chosen=nearby(e.latlng,0)[0]
+ if(!chosen)return
+ showPopup(e.latlng)
+})
+function showPopup(point){
+ popupPoint=point
+ outline([chosen])
+ const node=document.createElement('div')
+ node.innerHTML='<small></small><h2></h2>'+summary([chosen],true)
+ node.querySelector('small').textContent='Sector '+chosen[0]+' · '+chosen[2]
+ node.querySelector('h2').textContent=chosen[1]
+ L.popup({autoPanPaddingTopLeft:mobile?[10,10]:[300,20],maxHeight:innerHeight-95}).setLatLng(point).setContent(node).openOn(map)
+}
+
+function applySnapshot(next){
+ const first=!rows.length,selected=chosen?.id
+ if(chosen)map.closePopup()
+ clearSelection()
+ for(const r of rows)if(next.get(r.id)!==r)all.removeLayer(r.layer)
+ for(const r of next.values())if(byId.get(r.id)!==r)r.layer.setStyle(fill(r[3])).addTo(all)
+ byId=next
+ rows=[...next.values()]
+ for(const [i,b] of [...$('legend').children].entries())b.querySelector('b').textContent=rows.filter(r=>r[3]===i).length
+ $('count').textContent=fmt(rows.length)+' sectores · '+[...new Set(rows.map(r=>r[2]))].sort().join(' y ')
+ if(first)fit()
+ if(scan)draw()
+ else if(next.has(selected)){chosen=next.get(selected);showPopup(popupPoint)}
+}
+async function request(url,etag){
+ const res=await fetch(url,{cache:'no-store',headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.timeout(30000)})
+ if(res.status===304)return null
+ if(!res.ok)throw Error('HTTP '+res.status)
+ return {data:await res.json(),tag:res.headers.get('etag')}
+}
+let tag='',busy=false,timer
+async function sync(){
+ if(busy)return
+ clearTimeout(timer)
+ if(document.hidden)return
+ busy=true
+ let delay=30000
+ try{
+  const result=await request('/api/estado',tag)
+  if(result){
+   const manifest=new Map(result.data)
+   const pending=[...manifest.keys()].filter(id=>byId.get(id)?.version!==manifest.get(id))
+   const loaded=new Map()
+   let cursor=0
+   async function worker(){
+    while(cursor<pending.length){
+     const ids=pending.slice(cursor,cursor+=40)
+     const {data}=await request('/api/capas/sector?ids='+ids.join(','))
+     for(const f of data.features)loaded.set(f.id,prepare(f))
+     $('sync').textContent='Actualizando · '+loaded.size+' de '+pending.length
+    }
+   }
+   const work=await Promise.allSettled([worker(),worker(),worker()])
+   if(work.some(w=>w.status==='rejected'))throw Error('Error de descarga o geometría')
+   const next=new Map()
+   for(const [id,v] of manifest){
+    const r=loaded.get(id)||byId.get(id)
+    if(!r||r.version!==v)throw Error('Edición simultánea')
+    next.set(id,r)
+   }
+   applySnapshot(next)
+   tag=result.tag
+  }
+  $('sync').textContent='● Supabase · '+new Date().toLocaleTimeString('es-EC')
+ }catch(e){
+  console.warn(e.message)
+  $('sync').textContent='Sin actualizar · reintentando en 5 s'
+  delay=5000
+ }finally{
+  busy=false
+  timer=setTimeout(sync,delay)
+ }
+}
+document.addEventListener('visibilitychange',sync)
+sync()

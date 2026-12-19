@@ -1,0 +1,25 @@
+# Solo se versionan la aplicación y su documentación de uso.
+/*
+!/.gitignore
+!/README.md
+!/web/
+node_modules/
+.next/
+dist/
+.env
+.env.*
+.vercel/
+*.dump
+*.sql
+*.log
+*.key
+*.pem
+*.pfx
+*.p12
+*.bundle
+*.bak
+*.shp
+*.dbf
+*.geojson
+__pycache__/
+/web/public/
