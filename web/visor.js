@@ -196,3 +196,23 @@ async function sync(){
 }
 document.addEventListener('visibilitychange',sync)
 sync()
+
+// Una visita por sesión visible. La sincronización del mapa no cuenta como actividad.
+if(location.protocol==='https:'){
+ let last=0
+ async function activity(){
+  if(document.hidden||Date.now()-last<300000)return
+  last=Date.now()
+  try{
+   const ping=()=>fetch('/api/visita',{method:'POST',cache:'no-store',keepalive:true})
+   const response=await ping()
+   if(response.status===401){
+    await fetch('/',{cache:'no-store'})
+    await ping()
+   }
+  }catch{}
+ }
+ document.addEventListener('visibilitychange',activity)
+ for(const type of ['pointerdown','keydown','wheel'])document.addEventListener(type,activity,{passive:true})
+ activity()
+}
