@@ -2,7 +2,8 @@ import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
-import { session } from '../../../lib/metricas'
+import { after } from 'next/server'
+import { session, send } from '../../../lib/metricas'
 
 const env=process.env
 const pool=env.ENCUESTA_USER && env.ENCUESTA_PASSWORD ? new pg.Pool({
@@ -33,8 +34,22 @@ export async function POST(req){
  if(!valid(d))return reply(400,'invalid')
  const hash=createHmac('sha256',env.ENCUESTA_PASSWORD).update(key).digest('hex')
  try{
-  const {rows:[{result}]}=await pool.query('SELECT nse_encuestas.enviar($1,$2,$3,$4,$5,$6,$7,$8) AS result',
+  const {rows:[{result}]}=await pool.query('SELECT nse_encuestas.registrar_alerta($1,$2,$3,$4,$5,$6,$7,$8) AS result',
    [d.id,d.gid,d.codigo,d.economia,d.seguridad,d.necesidades,d.observaciones.trim(),hash])
+  if(result==='repeat')return reply(200,'ok')
+  if(result==='ok' && env.VERCEL_ENV==='production'){
+   const message=[
+    '📋 Nueva encuesta · Cuenca',
+    '📍 Sector '+d.codigo,
+    'Economía · '+d.economia,
+    'Seguridad · '+d.seguridad,
+    'Necesidades · '+d.necesidades.join(', ')
+   ].join('\n')
+   after(async()=>{
+    try{await send(message)}
+    catch{console.warn('Encuesta registrada sin confirmación de Telegram')}
+   })
+  }
   return reply(({ok:200,duplicate:409,sector:409,limit:429})[result]||400,result)
  }catch{return reply(503,'offline')}
 }
