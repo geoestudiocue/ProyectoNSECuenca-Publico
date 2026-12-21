@@ -249,6 +249,7 @@ function showPopup(point){
  node.querySelector('small').textContent='Sector '+chosen[0]+' · '+chosen[2]
  node.querySelector('h2').textContent=chosen[1]
  sectorPanel(true)
+ mountResults(node,chosen)
  $('toggleInfo').setAttribute('aria-label','Ampliar o reducir ficha')
  if(mobile){
   $('caption').textContent=chosen[1]+' · '+grades[chosen[3]]+' · '+fmt(chosen[4][7])+' hab.'
@@ -313,6 +314,7 @@ form.onsubmit=async e=>{
   if(code==='ok'||code==='duplicate'){
    feedback.textContent=code==='ok'?'Gracias. Tu respuesta quedó registrada.':'Ya registraste una respuesta para este sector en esta sesión.'
    feedback.className='done'
+   if(chosen?.id===target.gid)refreshResults(true)
    $('questions').hidden=true
    $('submitSurvey').hidden=true
    $('cancelSurvey').textContent='Cerrar'
@@ -413,4 +415,70 @@ if(location.protocol==='https:'){
  document.addEventListener('visibilitychange',activity)
  for(const type of ['pointerdown','keydown','wheel'])document.addEventListener(type,activity,{passive:true})
  activity()
+}
+
+
+let refreshResults=()=>{}
+function mountResults(node,row){
+ const box=document.createElement('details')
+ box.className='poll'
+ box.open=!mobile
+ box.innerHTML='<summary>Encuestas del sector <span>…</span></summary><div></div><p role="status">Consultando resultados…</p>'
+ node.append(box)
+ const badge=box.querySelector('span'),body=box.querySelector('div'),status=box.querySelector('p')
+ const url='/api/encuesta?'+new URLSearchParams({gid:row.id,codigo:row[0]})
+ let last='',timer,controller
+ const current=()=>chosen===row&&box.isConnected&&!scan
+ async function update(reveal=false){
+  clearTimeout(timer)
+  controller?.abort()
+  if(!current())return
+  if(reveal)box.open=true
+  const request=new AbortController()
+  controller=request
+  try{
+   if(document.hidden)return
+   const res=await fetch(url,{cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(10000)])})
+   if(!res.ok)throw Error()
+   const data=await res.json()
+   if(!current()||request.signal.aborted)return
+   const key=JSON.stringify(data)
+   status.textContent=data.total?'':'Todavía no hay respuestas. Puedes participar con el botón Encuesta.'
+   if(last!==key){
+    badge.textContent=fmt(data.total)+(data.total===1?' respuesta':' respuestas')
+    body.replaceChildren()
+    if(data.total){
+     const group=(title,counts,labels)=>{
+      const h=document.createElement('h4')
+      h.textContent=title
+      body.append(h)
+      for(const label of labels){
+       const n=counts[label]||0,percent=100*n/data.total
+       const bar=document.createElement('div')
+       bar.className='vote'
+       bar.innerHTML='<span></span><strong></strong><i><em></em></i>'
+       bar.querySelector('span').textContent=label
+       bar.querySelector('strong').textContent=fmt(n)+' · '+Math.round(percent)+' %'
+       bar.querySelector('em').style.width=percent+'%'
+       body.append(bar)
+      }
+     }
+     group('Situación económica',data.economia,['Muy favorable','Favorable','Regular','Desfavorable','Muy desfavorable'])
+     group('Seguridad',data.seguridad,['Alta','Media','Baja'])
+     group('Necesidades · selección múltiple',data.necesidades,Object.keys(data.necesidades).sort((a,b)=>data.necesidades[b]-data.necesidades[a]))
+     const note=document.createElement('p')
+     note.textContent='Porcentaje de encuestas que mencionan cada necesidad. La suma puede superar el 100 %.'
+     body.append(note)
+    }
+    last=key
+   }
+   if(reveal)box.scrollIntoView({block:'start'})
+  }catch{
+   if(!request.signal.aborted)status.textContent='No se pudo actualizar. Reintentando…'
+  }finally{
+   if(current()&&!request.signal.aborted)timer=setTimeout(update,5000)
+  }
+ }
+ refreshResults=update
+ queueMicrotask(update)
 }

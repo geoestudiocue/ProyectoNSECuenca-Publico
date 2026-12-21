@@ -38,3 +38,13 @@ export async function POST(req){
   return reply(({ok:200,duplicate:409,sector:409,limit:429})[result]||400,result)
  }catch{return reply(503,'offline')}
 }
+export async function GET(req){
+ const params=new URL(req.url).searchParams
+ const gid=Number(params.get('gid')),codigo=params.get('codigo')
+ if(!Number.isInteger(gid)||gid<1||gid>2147483647||!/^\d{12}$/.test(codigo))return reply(400,'invalid')
+ if(!pool)return reply(503,'offline')
+ try{
+  const {rows}=await pool.query('SELECT nse_encuestas.resumen($1,$2) AS data',[gid,codigo])
+  return Response.json(rows[0].data,{headers:{'Cache-Control':'no-store'}})
+ }catch{return reply(503,'offline')}
+}
