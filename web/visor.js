@@ -83,7 +83,7 @@ const drone=L.imageOverlay('/api/dron',footprint,{pane:'dronePane',attribution:'
 drone.on('error',()=>{
  if(!map.hasLayer(drone))return
  $('warning').hidden=false
- $('warning').textContent='No se pudo cargar la imagen del dron. Se muestra Esri. Pulsa Ver cobertura para reintentar.'
+ $('warning').textContent='No se pudo cargar la imagen del dron. Pulsa Ver cobertura para reintentar.'
 })
 drone.on('load',()=>{if(map.hasLayer(drone))$('warning').hidden=true})
 function focusDrone(){
@@ -96,7 +96,7 @@ $('droneFocus').onclick=()=>{
  if(drone.getElement()?.complete && drone.getElement().naturalWidth===0)drone.setUrl('/api/dron')
  focusDrone()
 }
-const bases={osm:[osm],sat:[imagery,roads,ref],drone:[imagery,drone],none:[]}
+const bases={osm:[osm],sat:[imagery,roads,ref],drone:[drone],none:[]}
 for(const layer of [...bases.osm,...bases.sat])layer.on('tileerror',()=>{if(map.hasLayer(layer)){$('warning').hidden=false;$('warning').textContent='Fondo incompleto. Revisa internet o cambia de fondo.'}})
 $('base').onchange=()=>{
  Object.values(bases).flat().forEach(l=>map.removeLayer(l))
