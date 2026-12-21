@@ -213,7 +213,13 @@ function draw(){
  '<p>Suma de sectores completos que tocan el círculo. Incluye hogares y personas fuera del radio. Predomina el estrato con más hogares.</p>'
 }
 function pin(v){locked=v;$('pin').textContent=v?'Liberar':'Fijar'}
+function sectorPanel(open){
+ $('panel').classList.toggle('sectorOpen',open)
+ $('surveyButton').hidden=!open
+ $('panel').hidden=!open
+}
 function mode(v,center){
+ sectorPanel(false)
  drawer(false);compact(false);map.closePopup();clearSelection();scan=v;pin(v&&mobile)
  $('map').classList.toggle('scan',v)
  $('single').classList.toggle('on',!v);$('scan').classList.toggle('on',v)
@@ -230,7 +236,7 @@ map.on('click',e=>{
  if(mobile&&$('drawer').classList.contains('open')){drawer(false);return}
  if(scan){if(!locked||mobile){pos=e.latlng;draw()}pin(mobile||!locked);return}
  map.closePopup();clearSelection()
- if(mobile){$('panel').hidden=true;compact(false)}
+ sectorPanel(false);compact(false)
  chosen=nearby(e.latlng,0)[0]
  if(!chosen)return
  showPopup(e.latlng)
@@ -242,6 +248,8 @@ function showPopup(point){
  node.innerHTML='<small></small><h2></h2>'+summary([chosen],true)
  node.querySelector('small').textContent='Sector '+chosen[0]+' · '+chosen[2]
  node.querySelector('h2').textContent=chosen[1]
+ sectorPanel(true)
+ $('toggleInfo').setAttribute('aria-label','Ampliar o reducir ficha')
  if(mobile){
   $('caption').textContent=chosen[1]+' · '+grades[chosen[3]]+' · '+fmt(chosen[4][7])+' hab.'
   $('detailsBody').replaceChildren(node)
@@ -253,12 +261,76 @@ function showPopup(point){
   })
   return
  }
- L.popup({autoPanPaddingTopLeft:[300,20],maxHeight:innerHeight-95}).setLatLng(point).setContent(node).openOn(map)
+ $('detailsBody').replaceChildren(node)
+ $('panel').scrollTop=0
+ requestAnimationFrame(()=>{
+  if(!chosen||mobile)return
+  map.invalidateSize({animate:false})
+  const left=Math.ceil(document.querySelector('aside').getBoundingClientRect().right)+12
+  map.panInside(point,{paddingTopLeft:[left,24],paddingBottomRight:[24,24],animate:false})
+ })
+}
+
+const survey=$('survey'),form=$('surveyForm'),feedback=$('surveyStatus')
+let target=null,sending=false
+$('surveyButton').onclick=()=>{
+ if(!chosen||scan)return
+ target={id:crypto.randomUUID(),gid:chosen.id,codigo:chosen[0]}
+ form.reset()
+ $('questions').hidden=false
+ $('surveyLocation').textContent=chosen[1]+' · Sector '+target.codigo
+ feedback.textContent=''
+ feedback.className=''
+ $('submitSurvey').hidden=false
+ $('cancelSurvey').textContent='Cancelar'
+ survey.showModal()
+ survey.scrollTop=0
+}
+$('cancelSurvey').onclick=()=>survey.close()
+survey.addEventListener('cancel',e=>{if(sending)e.preventDefault()})
+form.onsubmit=async e=>{
+ e.preventDefault()
+ if(sending||!target)return
+ const data=new FormData(form)
+ const needs=data.getAll('necesidades')
+ if(!needs.length){
+  feedback.textContent='Elige al menos una necesidad del sector.'
+  form.querySelector('input').focus()
+  return
+ }
+ const payload={...target,economia:data.get('economia'),seguridad:data.get('seguridad'),necesidades:needs,observaciones:data.get('observaciones')}
+ sending=true
+ for(const id of ['questions','submitSurvey','cancelSurvey'])$(id).disabled=true
+ feedback.textContent='Enviando…'
+ try{
+  const post=()=>fetch('/api/encuesta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+  let response=await post()
+  if(response.status===401){
+   await fetch('/',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+   response=await post()
+  }
+  const {code}=await response.json()
+  if(code==='ok'||code==='duplicate'){
+   feedback.textContent=code==='ok'?'Gracias. Tu respuesta quedó registrada.':'Ya registraste una respuesta para este sector en esta sesión.'
+   feedback.className='done'
+   $('questions').hidden=true
+   $('submitSurvey').hidden=true
+   $('cancelSurvey').textContent='Cerrar'
+   target=null
+  }else{
+   feedback.textContent=({sector:'El sector cambió. Vuelve a seleccionarlo.',limit:'Has alcanzado el límite temporal de respuestas.',invalid:'Revisa las opciones seleccionadas.',session:'Permite las cookies del sitio para enviar.'})[code]||'No se pudo guardar. Intenta nuevamente.'
+  }
+ }catch{feedback.textContent='No se pudo confirmar el envío. Reintenta sin cerrar la encuesta.'}
+ finally{
+  sending=false
+  for(const id of ['questions','submitSurvey','cancelSurvey'])$(id).disabled=false
+  feedback.scrollIntoView({block:'nearest'})
+ }
 }
 
 function applySnapshot(next){
  const first=!rows.length,selected=chosen?.id
- if(chosen){map.closePopup();if(mobile&&!next.has(selected))$('panel').hidden=true}
+ if(chosen){map.closePopup();if(!next.has(selected))sectorPanel(false)}
  clearSelection()
  for(const r of rows)if(next.get(r.id)!==r)all.removeLayer(r.layer)
  for(const r of next.values())if(byId.get(r.id)!==r)r.layer.setStyle(fill(r[3])).addTo(all)
