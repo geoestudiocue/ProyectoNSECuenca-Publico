@@ -135,6 +135,8 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
 .poll .vote{display:grid;grid-template-columns:1fr auto;gap:4px;margin:8px 0;font-size:12px}
 .poll .vote i{grid-column:1/-1;background:#dceae6;border-radius:5px;overflow:hidden}
 .poll .vote em{display:block;background:#168574;height:5px;border-radius:5px}
+#droneFocus[hidden]{display:none}
+#droneFocus{width:100%;margin-top:6px}
 </style>
 <div id="map"></div>
 <aside class="glass"><small>Cuenca · Ecuador</small><h1>Nivel socioeconómico</h1>
@@ -146,7 +148,8 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
 </div>
 <div id="tools" hidden><div class="row"><input id="radius" aria-label="Radio en metros" type="number" min="10" max="50000" value="500" step="10"> m <span class="mobileOnly hint">Toca el mapa para mover el círculo.</span><button id="pin">Fijar</button></div><p>Mueve el puntero. Un clic fija o libera el círculo.</p></div>
 <div id="drawer"><small class="mobileOnly">Cuenca · Nivel socioeconómico</small><details id="settings" open><summary>Capas y simbología</summary>
-<label for="base">Mapa base</label><select id="base"><option value="none">Sin fondo</option><option value="osm">OpenStreetMap</option><option value="sat">Satélite híbrido · Esri</option></select>
+<label for="base">Mapa base</label><select id="base"><option value="none">Sin fondo</option><option value="osm">OpenStreetMap</option><option value="sat">Satélite híbrido · Esri</option><option value="drone">Dron · Ellipsis Drive</option></select>
+<button id="droneFocus" hidden>Ver cobertura del dron</button>
 <div class="row"><label for="opacity">Opacidad</label><input type="range" id="opacity" min="0" max="100" value="78"></div>
 <hr><small>NSE predominante</small><div id="legend"></div><p>Selecciona un estrato para resaltarlo. El radio incluye todos los estratos.</p></details>
 <div class="row"><button id="city">Urbano</button><button id="reset">Cantón</button></div><p id="count"></p><p id="sync" role="status">Conectando con Supabase…</p><details><summary>Privacidad</summary><p>Una cookie de sesión de 30 minutos evita contar recargas. El portal agrupa visitas por día, ciudad y país aproximados. Envía estos datos y la hora al administrador por Telegram. El contador no almacena direcciones IP. Ubicarme solicita una posición puntual. Se usa en el dispositivo y no se envía al contador ni a Telegram. Si activas un mapa base, su proveedor recibe solicitudes de imágenes de la zona visible.</p></details></div></aside>

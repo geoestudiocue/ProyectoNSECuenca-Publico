@@ -72,13 +72,41 @@ grades.forEach((g,i)=>{
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
 const esri=name=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+name+'/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:19,attribution:'Esri, Maxar, Earthstar Geographics, GIS User Community'})
 const imagery=esri('World_Imagery'),ref=esri('Reference/World_Boundaries_and_Places'),roads=esri('Reference/World_Transportation')
-const bases={osm:[osm],sat:[imagery,roads,ref],none:[]}
+const unproject=(x,y)=>L.CRS.EPSG3857.unproject(L.point(x,y))
+const footprint=L.latLngBounds(
+ unproject(-8796561.89724656,-324384.7093577095),
+ unproject(-8796338.145070065,-324097.2899247188)
+)
+map.createPane('dronePane').style.zIndex=350
+map.getPane('dronePane').style.pointerEvents='none'
+const drone=L.imageOverlay('/api/dron',footprint,{pane:'dronePane',attribution:'ImagenDron · Ellipsis Drive'})
+drone.on('error',()=>{
+ if(!map.hasLayer(drone))return
+ $('warning').hidden=false
+ $('warning').textContent='No se pudo cargar la imagen del dron. Se muestra Esri. Pulsa Ver cobertura para reintentar.'
+})
+drone.on('load',()=>{if(map.hasLayer(drone))$('warning').hidden=true})
+function focusDrone(){
+ forgetLocation()
+ mode(false)
+ map.invalidateSize({animate:false})
+ map.fitBounds(footprint,{paddingTopLeft:mobile?[14,20]:[300,24],paddingBottomRight:mobile?[14,85]:[28,40],animate:false})
+}
+$('droneFocus').onclick=()=>{
+ if(drone.getElement()?.complete && drone.getElement().naturalWidth===0)drone.setUrl('/api/dron')
+ focusDrone()
+}
+const bases={osm:[osm],sat:[imagery,roads,ref],drone:[imagery,drone],none:[]}
 for(const layer of [...bases.osm,...bases.sat])layer.on('tileerror',()=>{if(map.hasLayer(layer)){$('warning').hidden=false;$('warning').textContent='Fondo incompleto. Revisa internet o cambia de fondo.'}})
 $('base').onchange=()=>{
  Object.values(bases).flat().forEach(l=>map.removeLayer(l))
  $('warning').hidden=true
  bases[$('base').value].forEach(l=>l.addTo(map))
- $('opacity').value=$('base').value==='none'?78:43;refresh()
+ const aerial=$('base').value==='drone'
+ $('droneFocus').hidden=!aerial
+ if(aerial)$('droneFocus').onclick()
+ $('opacity').value=aerial?12:$('base').value==='none'?78:43
+ refresh()
 }
 function summary(items,single=false){
  const v=Array(8).fill(0)
@@ -340,7 +368,7 @@ function applySnapshot(next){
  rows=[...next.values()]
  for(const [i,b] of [...$('legend').children].entries())b.querySelector('b').textContent=rows.filter(r=>r[3]===i).length
  $('count').textContent=fmt(rows.length)+' sectores · '+[...new Set(rows.map(r=>r[2]))].sort().join(' y ')
- if(first)fit()
+ if(first&&$('base')?.value!=='drone')fit()
  if(mobile&&!scan)locationStatus()
  if(scan)draw()
  else if(next.has(selected)){chosen=next.get(selected);showPopup(popupPoint)}
