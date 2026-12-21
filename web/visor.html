@@ -91,6 +91,12 @@ button,select,input{font:inherit;color:inherit;padding:8px;border:1px solid #c8d
 #surveyButton svg{width:17px;height:17px}
 #sheetHead #dismiss{margin-left:auto}
 @media(min-width:761px) and (min-height:541px),(min-width:1025px){
+ #panel[hidden]+#intro{
+  display:block;position:absolute;z-index:800;right:10px;top:10px;width:320px;padding:19px;
+  background:#ffffffeb;backdrop-filter:blur(14px);border-radius:18px;box-shadow:0 6px 32px #13343226
+ }
+ #intro h2{margin:0;color:#114d47;font-size:19px;line-height:1.25;letter-spacing:-.3px;text-wrap:balance}
+ #intro p{margin:8px 0 0;color:#405e57;font-size:14px;line-height:1.45;text-wrap:balance}
  #panel.sectorOpen #toggleInfo{display:none}
  #panel.sectorOpen #dismiss{font-size:22px;width:40px;padding:3px}
  body:has(#panel.sectorOpen:not([hidden])) #map{right:340px}
