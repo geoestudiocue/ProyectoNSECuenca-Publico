@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('de-DE')
-const grades=['A','B','C+','C−','D'], labels=['Alto','Medio alto','Medio','Medio bajo','Bajo'], colors=['#163d73','#087e88','#5bc69c','#ffcf68','#e66c3a']
+const grades=['Alto','Medio alto','Medio','Medio bajo','Bajo'], colors=['#163d73','#087e88','#5bc69c','#ffcf68','#e66c3a']
 const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomAnimation:false,maxZoom:19,minZoom:7})
 L.control.zoom({position:'bottomleft'}).addTo(map)
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map)
@@ -44,7 +44,9 @@ let rows=[],byId=new Map(),popupPoint
 map.setView([-2.9,-79.01],12)
 function prepare(feature){
  const {id,geometry,properties:p}=feature
- const grade=grades.indexOf(String(p.nse).trim().split(' ')[0].replace('-','−'))
+ // Admite también las etiquetas históricas durante la migración.
+ const name=String(p.nse).trim().replace(/^.*\(([^()]+)\)$/,'$1').toLowerCase()
+ const grade=grades.findIndex(label=>label.toLowerCase()===name)
  if(grade<0||!geometry||!geometry.coordinates.length)throw Error('sector '+id)
  const r=[p.sec,p.nom_par,p.anio,grade,p.cifras.map(n=>n??0),geometry.coordinates]
  r.id=id;r.version=p.v
@@ -65,7 +67,7 @@ function refresh(){
 $('opacity').oninput=refresh
 grades.forEach((g,i)=>{
  const b=document.createElement('button')
- b.innerHTML='<i style="background:'+colors[i]+'"></i>'+g+' · '+labels[i]+'<b>'+rows.filter(r=>r[3]===i).length+'</b>'
+ b.innerHTML='<i style="background:'+colors[i]+'"></i>'+g+'<b>'+rows.filter(r=>r[3]===i).length+'</b>'
  b.onclick=()=>{filter=filter===i?-1:i;refresh()}
  $('legend').append(b)
 })
@@ -112,7 +114,7 @@ function summary(items,single=false){
  const v=Array(8).fill(0)
  for(const r of items)r[4].forEach((n,i)=>v[i]+=n)
  const h=v.slice(0,5),total=h.reduce((a,b)=>a+b),max=Math.max(...h)
- const winners=grades.map((g,i)=>g+' · '+labels[i]).filter((_,i)=>single?i===items[0][3]:h[i]===max)
+ const winners=grades.filter((_,i)=>single?i===items[0][3]:h[i]===max)
  let title=total?winners.join(' / '):'Sin hogares'
  return '<div class="hero"><small>NSE predominante</small>'+title+'</div>'+
  (!total&&single?'<p>La fuente registra '+grades[items[0][3]]+', sin hogares observados.</p>':'')+
