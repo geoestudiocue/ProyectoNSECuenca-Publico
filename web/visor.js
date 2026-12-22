@@ -116,7 +116,7 @@ function summary(items,single=false){
  const h=v.slice(0,5),total=h.reduce((a,b)=>a+b),max=Math.max(...h)
  const winners=grades.filter((_,i)=>single?i===items[0][3]:h[i]===max)
  let title=total?winners.join(' / '):'Sin hogares'
- return '<div class="hero"><small>Nivel socioeconómico que predomina</small>'+title+'</div>'+
+ return '<div class="hero"><small>Estrato predominante</small>'+title+'</div>'+
  (!total&&single?'<p>La fuente registra '+grades[items[0][3]]+', sin hogares observados.</p>':'')+
  '<strong>Hogares · '+fmt(total)+'</strong>'+h.map((n,i)=>'<div class="stat">'+grades[i]+'<div class="bar"><i style="background:'+colors[i]+';width:'+100*n/(max||1)+'%"></i></div><b>'+fmt(n)+'</b></div>').join('')+
  '<hr><div class="pop">'+['Hombres','Mujeres','Población'].map((s,i)=>'<span>'+s+'<strong>'+fmt(v[i+5])+'</strong></span>').join('')+'</div>'
